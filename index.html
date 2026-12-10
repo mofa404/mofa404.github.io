@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#040a12">
+<meta name="description" content="太阳系八大行星平均温度 · 像天气 App 一样查看每颗行星的「天气」">
+<title>太阳系天气 · 八大行星</title>
+<link rel="icon" href="data:,">
+<style>
+:root{
+  --bg:#040a12;
+  --ink:#eaf6ff;
+  --dim:#9db4c9;
+  --dimmer:#6b8399;
+  --line:rgba(255,255,255,.10);
+  --glass:rgba(255,255,255,.055);
+  --glass-2:rgba(255,255,255,.085);
+  --accent:#7cc4ff;
+  --warn:#ffd08a;
+  --glow:rgba(150,200,255,.35);
+  --radius:20px;
+  --safe-t:env(safe-area-inset-top,0px);
+  --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  min-height:100vh;
+  background:
+    radial-gradient(120% 70% at 82% -6%, #10324b 0%, rgba(16,50,75,0) 55%),
+    radial-gradient(90% 60% at 10% 108%, #0a2333 0%, rgba(10,35,51,0) 60%),
+    linear-gradient(180deg,#050d16 0%,#040a12 45%,#03070d 100%);
+  background-attachment:fixed;
+  color:var(--ink);
+  font-family:-apple-system,"PingFang SC","Noto Sans SC","Helvetica Neue",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+}
+#stars{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.9}
+#app{position:relative;z-index:1;max-width:620px;margin:0 auto;padding:calc(var(--safe-t) + 8px) 16px calc(var(--safe-b) + 34px)}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+
+/* ---------- 顶栏 ---------- */
+.topbar{display:flex;align-items:center;gap:12px;height:46px;margin-bottom:6px}
+.icon-btn{width:36px;height:36px;display:grid;place-items:center;border-radius:50%;
+  background:rgba(255,255,255,.07);color:var(--ink);border:1px solid rgba(255,255,255,.08);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:.2s}
+.icon-btn:active{transform:scale(.93);background:rgba(255,255,255,.14)}
+.icon-btn svg{width:19px;height:19px}
+.tb-title{flex:1;font-size:14px;letter-spacing:.16em;color:var(--dim);text-transform:uppercase}
+.tb-right{font-size:13px;color:var(--dim)}
+
+/* ---------- 首页 ---------- */
+.home-head{padding:14px 4px 20px}
+.eyebrow{display:flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.22em;color:var(--dimmer);text-transform:uppercase;margin-bottom:12px}
+.eyebrow i{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent);display:block}
+h1{margin:0;font-size:34px;line-height:1.15;font-weight:300;letter-spacing:-.01em}
+h1 b{font-weight:600}
+.home-sub{margin:10px 0 0;color:var(--dim);font-size:13.5px;line-height:1.6}
+.home-sub em{font-style:normal;color:var(--ink)}
+
+.list{display:flex;flex-direction:column;gap:10px}
+.row{display:flex;align-items:center;gap:14px;padding:13px 15px;border-radius:18px;
+  background:var(--glass);border:1px solid var(--line);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  transition:transform .18s ease, background .2s}
+.row:active{transform:scale(.985);background:var(--glass-2)}
+.mini{width:46px;height:46px;flex:0 0 46px;position:relative;border-radius:50%;overflow:hidden;
+  box-shadow:0 0 18px -2px var(--rowglow,rgba(150,200,255,.5)),inset 0 0 12px rgba(0,0,0,.5)}
+.mini .tex{position:absolute;inset:0;background-size:cover;background-position:center}
+.mini .shade{position:absolute;inset:0;border-radius:50%;
+  background:radial-gradient(circle at 72% 24%,rgba(255,255,255,.30),rgba(255,255,255,0) 40%),
+             radial-gradient(circle at 74% 28%,rgba(0,0,0,0) 42%,rgba(2,6,12,.35) 74%,rgba(2,5,10,.85) 100%)}
+.row-main{flex:1;min-width:0}
+.row-name{font-size:16.5px;font-weight:500;display:flex;align-items:baseline;gap:7px}
+.row-name span{font-size:11px;color:var(--dimmer);letter-spacing:.08em}
+.row-sub{margin-top:3px;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row-temp{font-size:26px;font-weight:250;letter-spacing:-.02em;min-width:74px;text-align:right;font-variant-numeric:tabular-nums}
+.row-temp small{font-size:11px;color:var(--dimmer);font-weight:400;margin-left:2px}
+
+.foot{margin:26px 4px 0;font-size:11.5px;line-height:1.75;color:var(--dimmer)}
+.foot a{color:var(--accent);border-bottom:1px dashed rgba(124,196,255,.4)}
+.section-label{margin:24px 4px 12px;font-size:12px;letter-spacing:.2em;color:var(--dimmer);text-transform:uppercase}
+
+/* ---------- 详情 ---------- */
+.detail{--glow:rgba(150,200,255,.35);--accent:#9fd8ff;padding-top:0}
+.hero{position:relative;height:clamp(380px,50vh,430px);margin:0 -16px 4px;overflow:hidden}
+.sun-flare{position:absolute;right:7%;top:4%;width:7px;height:7px;border-radius:50%;background:#fff;z-index:5;
+  box-shadow:0 0 20px 6px rgba(200,232,255,.9),0 0 90px 34px rgba(130,190,255,.30)}
+.planet-stage{position:absolute;width:90%;aspect-ratio:1/1;right:-21%;top:6%;z-index:1}
+.pglow{position:absolute;inset:-2%;border-radius:50%;z-index:0;
+  background:radial-gradient(circle at 50% 50%,rgba(255,255,255,0) 58%,var(--glow) 66%,rgba(255,255,255,0) 76%);
+  filter:blur(22px);opacity:.85}
+.rings-svg{position:absolute;inset:0;width:100%;height:100%;z-index:1;overflow:visible;pointer-events:none}
+.sphere{position:absolute;inset:0;border-radius:50%;overflow:hidden;z-index:2;
+  box-shadow:0 0 46px 2px var(--glow)}
+.tex,.tex2{position:absolute;inset:0;background-size:cover;background-position:center}
+.tex2{mix-blend-mode:screen;opacity:.85}
+.shade{position:absolute;inset:0;
+  background:
+    radial-gradient(circle at 52% 20%,rgba(255,255,255,.20) 0%,rgba(255,255,255,.06) 22%,rgba(255,255,255,0) 50%),
+    radial-gradient(circle at 34% 72%,rgba(0,0,0,0) 46%,rgba(3,8,16,.26) 76%,rgba(2,5,10,.78) 100%);
+  z-index:3}
+.hero-scrim{position:absolute;inset:0;z-index:2;background:
+  linear-gradient(90deg,rgba(4,10,18,.72) 0%,rgba(4,10,18,.28) 30%,rgba(4,10,18,0) 52%),
+  linear-gradient(180deg,rgba(4,10,18,.22) 0%,rgba(4,10,18,.03) 12%,rgba(4,10,18,0) 22%),
+  linear-gradient(0deg,rgba(4,10,18,.70) 0%,rgba(4,10,18,0) 24%)}
+.hero-info{position:absolute;left:0;right:0;top:23%;z-index:4;padding:0 4px;text-shadow:0 2px 22px rgba(0,6,12,.75),0 1px 3px rgba(0,6,12,.5)}
+.planet-name{font-size:19px;font-weight:500;display:flex;align-items:center;gap:9px}
+.planet-name .layer{font-size:11px;letter-spacing:.1em;color:var(--dim);padding:3px 8px;border-radius:999px;
+  border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);font-weight:400}
+.big-temp{font-size:clamp(78px,25vw,132px);line-height:.95;font-weight:200;letter-spacing:-.045em;
+  margin:2px 0 2px -6px;font-variant-numeric:tabular-nums}
+.big-temp sup{font-size:.28em;font-weight:300;letter-spacing:0;vertical-align:super;opacity:.75}
+.cond{font-size:16px;color:var(--ink);opacity:.9;margin-bottom:10px}
+.hilo{display:flex;align-items:center;gap:14px;font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums}
+.hilo svg{width:17px;height:17px;opacity:.8}
+.hilo em{font-style:normal;color:var(--ink)}
+.chips{display:flex;gap:10px;margin:20px 0 0;flex-wrap:wrap}
+.chip{display:flex;align-items:center;gap:7px;height:38px;padding:0 15px;border-radius:12px;
+  background:rgba(10,22,34,.55);border:1px solid rgba(255,255,255,.14);
+  font-size:13.5px;color:var(--ink);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.chip svg{width:16px;height:16px;opacity:.85}
+.chip.warn{color:var(--warn);background:rgba(52,36,16,.6);border-color:rgba(255,208,138,.30)}
+.chip.warn svg{opacity:1}
+
+.card{background:var(--glass);border:1px solid var(--line);border-radius:var(--radius);
+  padding:18px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);margin-top:16px}
+.alert-head{display:flex;align-items:center;gap:10px}
+.alert-title{flex:1;font-size:16.5px;font-weight:500}
+.alert-title .sub{display:block;font-size:11.5px;font-weight:400;color:var(--dimmer);margin-top:4px;letter-spacing:.06em}
+.alert-ico{width:34px;height:34px;opacity:.9;color:var(--warn);flex:0 0 34px}
+.alert-ico svg{width:34px;height:34px}
+.alert-text{margin:12px 0 0;font-size:13.5px;line-height:1.85;color:#cfdfec}
+.alert-text b{color:var(--ink);font-weight:500}
+
+.card-title{font-size:15.5px;font-weight:500;display:flex;align-items:baseline;gap:8px;margin-bottom:14px}
+.card-title span{font-size:11px;color:var(--dimmer);font-weight:400;letter-spacing:.08em}
+
+.fc{display:flex;flex-direction:column}
+.fc-row{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid rgba(255,255,255,.06);font-variant-numeric:tabular-nums}
+.fc-row:first-child{border-top:0}
+.fc-day{width:60px;flex:0 0 60px;font-size:13.5px;line-height:1.25}
+.fc-day small{display:block;font-size:10.5px;color:var(--dimmer);letter-spacing:.02em}
+.fc-cond{flex:1;min-width:0;font-size:12.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fc-ico{width:20px;height:20px;flex:0 0 20px;color:#cfe6f7;opacity:.9}
+.fc-ico svg{width:20px;height:20px}
+.fc-lo,.fc-hi{font-size:13px;width:42px;flex:0 0 42px;color:var(--dim)}
+.fc-hi{text-align:right;color:var(--ink)}
+.bar{position:relative;flex:1.1;height:4px;border-radius:3px;background:rgba(255,255,255,.13);min-width:44px}
+.bar i{position:absolute;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,#5fb4f0,#bfe6ff)}
+.ghost-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:50px;margin-top:14px;
+  border-radius:15px;background:rgba(255,255,255,.085);border:1px solid rgba(255,255,255,.12);
+  font-size:14.5px;color:#e4f2ff;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);transition:.2s}
+.ghost-btn:active{transform:scale(.985);background:rgba(255,255,255,.14)}
+.ghost-btn svg{width:16px;height:16px;opacity:.8;transition:transform .25s}
+
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+.stat{background:var(--glass);border:1px solid var(--line);border-radius:16px;padding:13px 12px}
+.stat span{display:block;font-size:11px;color:var(--dimmer);letter-spacing:.06em}
+.stat b{display:block;margin-top:7px;font-size:15px;font-weight:500;font-variant-numeric:tabular-nums}
+.stat b small{font-size:11px;color:var(--dim);font-weight:400;margin-left:2px}
+
+.pager{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:22px}
+.pager a{display:flex;align-items:center;gap:8px;padding:11px 15px;border-radius:14px;background:var(--glass);
+  border:1px solid var(--line);font-size:13px;color:var(--dim);max-width:48%}
+.pager a:active{background:var(--glass-2)}
+.pager a svg{width:15px;height:15px;opacity:.7}
+.pager a.next{justify-content:flex-end}
+.pager .nm{color:var(--ink);font-size:13.5px}
+
+.foot-detail{margin:22px 2px 0;font-size:11.5px;line-height:1.8;color:var(--dimmer)}
+.foot-detail a{color:var(--accent)}
+
+.fade{animation:fade .42s cubic-bezier(.22,.7,.3,1) both}
+@keyframes fade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (max-width:360px){
+  h1{font-size:30px}
+  .row-temp{font-size:23px;min-width:66px}
+  .fc-cond{font-size:11.5px}
+  .fc-lo,.fc-hi{width:38px;flex:0 0 38px;font-size:12px}
+}
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+<div id="app"></div>
+
+<script>
+(function(){
+"use strict";
+
+/* ---------------- 基础工具 ---------------- */
+const $ = (s, r) => (r || document).querySelector(s);
+const WEEK = ["周日","周一","周二","周三","周四","周五","周六"];
+const clamp = (v,a,b) => v<a?a:v>b?b:v;
+const smoothstep = (a,b,x) => { const t = clamp((x-a)/(b-a),0,1); return t*t*(3-2*t); };
+
+function mulberry32(a){
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function hashStr(s){
+  let h = 2166136261;
+  for (let i=0;i<s.length;i++){ h ^= s.charCodeAt(i); h = Math.imul(h,16777619); }
+  return h >>> 0;
+}
+
+/* 可平铺噪声：cx/cy 为横向 / 纵向格子数，纵向多则出现横向条纹 */
+function fbm(w,h,seed,cx,cy,oct,pers){
+  const out = new Float32Array(w*h);
+  let amp = 1, total = 0;
+  for (let o=0;o<oct;o++){
+    const gx = Math.max(2, Math.round(cx*Math.pow(2,o)));
+    const gy = Math.max(2, Math.round(cy*Math.pow(2,o)));
+    const rnd = mulberry32(seed*7919 + o*104729 + 13);
+    const g = new Float32Array(gx*gy);
+    for (let i=0;i<g.length;i++) g[i] = rnd();
+    for (let y=0;y<h;y++){
+      const fy = (y/h)*gy, y0 = Math.floor(fy), sy0 = fy-y0, sy = sy0*sy0*(3-2*sy0);
+      const ya = Math.min(gy-1,y0)*gx, yb = Math.min(gy-1,y0+1)*gx;
+      for (let x=0;x<w;x++){
+        const fx = (x/w)*gx, x0 = Math.floor(fx), sx0 = fx-x0, sx = sx0*sx0*(3-2*sx0);
+        const xa = x0%gx, xb = (x0+1)%gx;
+        const v00 = g[ya+xa], v10 = g[ya+xb], v01 = g[yb+xa], v11 = g[yb+xb];
+        out[y*w+x] += amp * ((v00 + (v10-v00)*sx) * (1-sy) + (v01 + (v11-v01)*sx) * sy);
+      }
+    }
+    total += amp; amp *= pers;
+  }
+  for (let i=0;i<out.length;i++) out[i] /= total;
+  return out;
+}
+
+function hex2rgb(h){
+  h = h.replace("#","");
+  if (h.length===3) h = h.split("").map(c=>c+c).join("");
+  const n = parseInt(h,16);
+  return [n>>16&255, n>>8&255, n&255];
+}
+function mix(a,b,t){ return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t]; }
+function pal(stops,t){
+  t = clamp(t,0,1);
+  for (let i=1;i<stops.length;i++){
+    if (t <= stops[i][0]){
+      const a = stops[i-1], b = stops[i];
+      const k = (t - a[0]) / Math.max(1e-6, b[0]-a[0]);
+      return mix(a[1], b[1], k);
+    }
+  }
+  return stops[stops.length-1][1];
+}
+const C = h => hex2rgb(h);
+
+/* ---------------- 图标 ---------------- */
+const SV = (body, extra) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + (extra||'') + '</svg>';
+const ICON = {
+  sun: SV('<circle cx="12" cy="12" r="4.1" fill="currentColor" stroke="none" opacity=".9"/><path d="M12 2.7v2M12 19.3v2M2.7 12h2M19.3 12h2M5.4 5.4l1.4 1.4M17.2 17.2l1.4 1.4M18.6 5.4l-1.4 1.4M6.8 17.2l-1.4 1.4"/>'),
+  cloud: SV('<path d="M7.4 18.4h9.3a3.3 3.3 0 0 0 .4-6.6 4.9 4.9 0 0 0-9.4-1.2 3.5 3.5 0 0 0-.3 7.8z"/>'),
+  rain: SV('<path d="M7.4 15.4h9.3a3.3 3.3 0 0 0 .4-6.6 4.9 4.9 0 0 0-9.4-1.2 3.5 3.5 0 0 0-.3 7.8z"/><path d="M8.4 18.2l-.7 2M12 18.2l-.7 2M15.6 18.2l-.7 2"/>'),
+  snow: SV('<path d="M7.4 15h9.3a3.3 3.3 0 0 0 .4-6.6 4.9 4.9 0 0 0-9.4-1.2 3.5 3.5 0 0 0-.3 7.8z"/><path d="M8.6 18.3v2.4M7.4 19.1l2.4 1M9.8 19.1l-2.4 1M15.4 18.3v2.4M14.2 19.1l2.4 1M16.6 19.1l-2.4 1"/>'),
+  wind: SV('<path d="M3.5 8.4h9.2a2.7 2.7 0 1 0-2.7-2.7"/><path d="M3.5 12.3h12a2.7 2.7 0 1 1-2.7 2.7"/><path d="M3.5 16.2h6.5"/>'),
+  dust: SV('<path d="M3 7.5h11.5M3 12h15.5M3 16.5h8.5"/><circle cx="18.4" cy="6.2" r="1" fill="currentColor" stroke="none"/><circle cx="20" cy="17.6" r="1" fill="currentColor" stroke="none"/>'),
+  haze: SV('<path d="M4 9.5h16M4 14.5h11"/><circle cx="18.4" cy="14.6" r="1.2" fill="currentColor" stroke="none"/><circle cx="8" cy="5.4" r="1.2" fill="currentColor" stroke="none"/>'),
+  warn: SV('<path d="M12 4.4 20.9 19H3.1z" stroke-width="1.4"/><path d="M12 9.6v4.2"/><circle cx="12" cy="16.5" r=".95" fill="currentColor" stroke="none"/>'),
+  thermo: SV('<path d="M10 13.6V5.2a2 2 0 1 1 4 0v8.4a4.4 4.4 0 1 1-4 0z"/><circle cx="12" cy="17" r="1.5" fill="currentColor" stroke="none"/>'),
+  left: SV('<path d="M14.5 5.5 8 12l6.5 6.5"/>'),
+  right: SV('<path d="M9.5 5.5 16 12l-6.5 6.5"/>'),
+  down: SV('<path d="M6 9.5 12 15.5 18 9.5"/>'),
+  spark: SV('<path d="M12 3.5v4M12 16.5v4M4.6 12h4M15.4 12h4M6.7 6.7l2.8 2.8M14.5 14.5l2.8 2.8M17.3 6.7l-2.8 2.8M9.5 14.5l-2.8 2.8"/>')
+};
+
+/* ---------------- 八大行星数据 ---------------- */
+/* 平均温度取 NASA Planetary Fact Sheet（气态 / 冰巨星为 1 bar 高度温度） */
+const PLANETS = [
+{
+  id:'mercury', name:'水星', en:'Mercury', order:1,
+  layer:'表面', avg:167, hi:430, lo:-180,
+  wind:'无大气', wchip:false,
+  cond:'无大气 · 极端温差', glow:'rgba(196,182,160,.40)',
+  skin:{type:'rock', seed:101, stops:[[0,C('#4e4a42')],[.34,C('#7d766a')],[.62,C('#a89f90')],[.85,C('#cbc2b1')],[1,C('#8f8779')]]},
+  alert:{ icon:'warn', tag:'科学推测 · 表面温度',
+    title:'水星昼夜极端温差预警',
+    text:'水星几乎没有大气层，白天受阳光直射表面可达 <b>430℃</b>，夜间热量迅速散失降至 <b>-180℃</b>，昼夜温差超过 600℃。地表无液态水，也没有能缓冲温差的空气，户外作业需同时应对灼热与严寒。' },
+  wx:[{c:'日照灼热',i:'sun'},{c:'夜间急冻',i:'sun'},{c:'无云强光',i:'sun'},{c:'太阳风扫过',i:'wind'},{c:'近地辐射',i:'sun'}],
+  stat:[['距太阳','0.39','AU'],['自转','58.6','地球日'],['公转','88','地球日']]
+},
+{
+  id:'venus', name:'金星', en:'Venus', order:2,
+  layer:'表面', avg:464, hi:470, lo:458,
+  wind:'360 km/h', wchip:true,
+  cond:'硫酸云 · 浓密温室', glow:'rgba(240,206,140,.42)',
+  skin:{type:'gas', seed:211, bands:6, phase:.2, contrast:.30,
+    stops:[[0,C('#a98b52')],[.22,C('#d9bf85')],[.44,C('#f0e0ae')],[.64,C('#dcc891')],[.84,C('#c3a771')],[1,C('#ecdcae')]]},
+  alert:{ icon:'warn', tag:'科学推测 · 表面温度',
+    title:'金星高压高温预警',
+    text:'金星表面温度稳定在 <b>460℃ 左右</b>，几乎没有昼夜温差——厚厚的二氧化碳大气把热量牢牢锁住。地表气压约为地球的 <b>92 倍</b>，空中飘着硫酸云，落下的「雨」还没到地面就蒸发了。' },
+  wx:[{c:'硫酸云',i:'cloud'},{c:'超旋转风',i:'wind'},{c:'硫酸雨',i:'rain'},{c:'浓密云层',i:'haze'},{c:'高压闷热',i:'sun'}],
+  stat:[['距太阳','0.72','AU'],['自转','243','地球日'],['公转','225','地球日']]
+},
+{
+  id:'earth', name:'地球', en:'Earth', order:3,
+  layer:'表面', avg:15, hi:57, lo:-89,
+  wind:'400 km/h', wchip:false,
+  cond:'海洋 · 云层 · 生命', glow:'rgba(120,190,255,.45)',
+  skin:{type:'earth', seed:307, clouds:true},
+  alert:{ icon:'warn', tag:'科学推测 · 表面温度',
+    title:'地球气候稳定区',
+    text:'地球平均表面温度约 <b>15℃</b>，是太阳系里唯一已知存在液态水海洋与生命的星球。大气与海洋共同把温差压到极小，但近百年平均气温已上升约 <b>1.2℃</b>。' },
+  wx:[{c:'多云',i:'cloud'},{c:'雷阵雨',i:'rain'},{c:'晴间多云',i:'sun'},{c:'微风',i:'wind'},{c:'局部阵雨',i:'rain'}],
+  stat:[['距太阳','1.00','AU'],['自转','23.9','小时'],['公转','365.25','地球日']]
+},
+{
+  id:'mars', name:'火星', en:'Mars', order:4,
+  layer:'表面', avg:-65, hi:20, lo:-125,
+  wind:'100 km/h', wchip:true,
+  cond:'沙尘暴 · 干冰云', glow:'rgba(226,122,74,.42)',
+  skin:{type:'rock', seed:409, stops:[[0,C('#5f2b1c')],[.3,C('#8c3d24')],[.55,C('#b85a34')],[.8,C('#d98a58')],[1,C('#9c4a2c')]], cap:true},
+  alert:{ icon:'warn', tag:'科学推测 · 表面温度',
+    title:'火星沙尘暴预警',
+    text:'火星大气稀薄，气压只有地球的 <b>0.6%</b>，平均温度约 <b>-65℃</b>。全球性沙尘暴可以持续数月，遮蔽阳光；冬季极区会凝结干冰，形成白色的「霜盖」。' },
+  wx:[{c:'沙尘暴',i:'dust'},{c:'干冰云',i:'cloud'},{c:'晴冷',i:'sun'},{c:'强风',i:'wind'},{c:'扬沙',i:'dust'}],
+  stat:[['距太阳','1.52','AU'],['自转','24.6','小时'],['公转','687','地球日']]
+},
+{
+  id:'jupiter', name:'木星', en:'Jupiter', order:5,
+  layer:'1 bar 高度', avg:-110, hi:-130, lo:-165,
+  wind:'640 km/h', wchip:true,
+  cond:'氨冰云 · 大红斑', glow:'rgba(226,186,124,.42)',
+  skin:{type:'gas', seed:503, bands:9, phase:.1, contrast:.85,
+    stops:[[0,C('#8e5b3c')],[.14,C('#c79b6d')],[.3,C('#e5d4ad')],[.46,C('#b0784c')],[.6,C('#e9ddc4')],[.74,C('#c08a5c')],[.88,C('#e2cea6')],[1,C('#9c6a46')]],
+    spot:{x:.62,y:.60,rx:.12,ry:.062,c:'#a94f36',a:.9}},
+  alert:{ icon:'warn', tag:'科学推测 · 1 bar 高度',
+    title:'大红斑风暴持续预警',
+    text:'木星在 1 bar 高度的平均温度约 <b>-110℃</b>，但内部热流让它比单纯的日照平衡温度更暖。大红斑是一个持续了至少 <b>190 年</b>的反气旋风暴，直径仍超过 1.5 万公里。' },
+  wx:[{c:'氨冰云',i:'cloud'},{c:'大红斑风暴',i:'wind'},{c:'强风带',i:'wind'},{c:'高层云',i:'cloud'},{c:'极地涡旋',i:'haze'}],
+  stat:[['距太阳','5.20','AU'],['自转','9.9','小时'],['公转','11.9','地球年']]
+},
+{
+  id:'saturn', name:'土星', en:'Saturn', order:6,
+  layer:'1 bar 高度', avg:-140, hi:-120, lo:-170,
+  wind:'1800 km/h', wchip:true,
+  cond:'氨冰云 · 环系', glow:'rgba(232,206,150,.42)',
+  skin:{type:'gas', seed:601, bands:11, phase:.35, contrast:.6,
+    stops:[[0,C('#a98c5e')],[.18,C('#d9c18c')],[.36,C('#efe0b8')],[.54,C('#c8ac79')],[.72,C('#e6d6a8')],[.88,C('#bda070')],[1,C('#e9dab2')]],
+    rings:true},
+  alert:{ icon:'warn', tag:'科学推测 · 1 bar 高度',
+    title:'土星赤道急流预警',
+    text:'土星是太阳系风速最猛的行星之一，赤道急流可达 <b>1800 km/h</b>，1 bar 高度温度约 <b>-140℃</b>。北极还存在一个宽约 3 万公里的稳定六边形喷流结构。环系主要由水冰颗粒组成，厚度一般只有十几米。' },
+  wx:[{c:'氨冰云',i:'cloud'},{c:'赤道急流',i:'wind'},{c:'极地六边形',i:'wind'},{c:'薄雾',i:'haze'},{c:'环雾',i:'haze'}],
+  stat:[['距太阳','9.58','AU'],['自转','10.7','小时'],['公转','29.4','地球年']]
+},
+{
+  id:'uranus', name:'天王星', en:'Uranus', order:7,
+  layer:'1 bar 高度', avg:-195, hi:-190, lo:-224,
+  wind:'900 km/h', wchip:true,
+  cond:'甲烷冰云', glow:'rgba(150,220,235,.45)',
+  skin:{type:'gas', seed:701, bands:8, phase:.55, contrast:.55,
+    stops:[[0,C('#8fc9d6')],[.18,C('#cfeef5')],[.36,C('#a5dae5')],[.56,C('#e2f8fc')],[.72,C('#aadfe9')],[.88,C('#d4f2f8')],[1,C('#9fd5e1')]],
+    rings:true, faint:true},
+  alert:{ icon:'warn', tag:'科学推测 · 1 bar 高度',
+    title:'天王星高空强风预警',
+    text:'根据公开行星资料推测，天王星 1 bar 高度平均温度约 <b>-195℃</b>，局部最低可接近 <b>-224℃</b>，风速可达 <b>900 km/h</b>。它几乎「躺着」绕太阳公转（轴倾角 98°），内部热流极低，是太阳系中最冷的行星。' },
+  wx:[{c:'甲烷冰云',i:'cloud'},{c:'强风',i:'wind'},{c:'冰雾',i:'snow'},{c:'高层薄云',i:'cloud'},{c:'极夜',i:'haze'}],
+  stat:[['距太阳','19.2','AU'],['自转','17.2','小时'],['公转','84','地球年']]
+},
+{
+  id:'neptune', name:'海王星', en:'Neptune', order:8,
+  layer:'1 bar 高度', avg:-200, hi:-180, lo:-220,
+  wind:'2100 km/h', wchip:true,
+  cond:'甲烷云 · 大暗斑', glow:'rgba(120,150,240,.45)',
+  skin:{type:'gas', seed:809, bands:8, phase:.75, contrast:.7,
+    stops:[[0,C('#26438e')],[.2,C('#3c63bb')],[.4,C('#5c84de')],[.58,C('#35589f')],[.78,C('#6b90e6')],[1,C('#2f4f9c')]],
+    spot:{x:.36,y:.44,rx:.09,ry:.05,c:'#0d1e4a',a:.75}},
+  alert:{ icon:'warn', tag:'科学推测 · 1 bar 高度',
+    title:'海王星超音速风预警',
+    text:'海王星 1 bar 高度平均温度约 <b>-200℃</b>，是太阳系风速之最：赤道附近风速可达 <b>2100 km/h</b>，接近音速的两倍。它接收到的阳光只有地球的千分之一，却仍有活跃的云带与大暗斑。' },
+  wx:[{c:'甲烷云',i:'cloud'},{c:'超音速风',i:'wind'},{c:'大暗斑',i:'wind'},{c:'冰晶云',i:'snow'},{c:'深层风暴',i:'rain'}],
+  stat:[['距太阳','30.1','AU'],['自转','16.1','小时'],['公转','165','地球年']]
+}
+];
+const byId = id => PLANETS.find(p => p.id === id);
+
+/* ---------------- 星球纹理（Canvas 程序化生成） ---------------- */
+const texCache = new Map();
+
+function buildTexture(p, kind){
+  const S = 320;
+  const c = document.createElement('canvas');
+  c.width = S; c.height = S;
+  const ctx = c.getContext('2d');
+  const img = ctx.createImageData(S, S);
+  const d = img.data;
+  const sk = p.skin;
+  const seed = sk.seed;
+  const nb = fbm(S, S, seed, 2, 9, 4, .55);
+  const nd = fbm(S, S, seed + 7, 6, 6, 4, .5);
+  const nw = fbm(S, S, seed + 13, 3, 4, 3, .6);
+
+  const BR = 1.02;
+  const put = (i, rgb, a) => {
+    const o = i*4;
+    d[o] = Math.min(255, rgb[0]*BR); d[o+1] = Math.min(255, rgb[1]*BR); d[o+2] = Math.min(255, rgb[2]*BR);
+    d[o+3] = a === undefined ? 255 : a;
+  };
+
+  if (kind === 'clouds'){
+    for (let y=0;y<S;y++){
+      for (let x=0;x<S;x++){
+        const i = y*S+x;
+        const v = nb[i]*.45 + nd[i]*.55 + (nw[i]-.5)*.12;
+        const a = smoothstep(.50,.66,v);
+        put(i, [255,255,255], Math.round(a*205));
+      }
+    }
+  } else if (sk.type === 'gas'){
+    const bands = sk.bands, phase = sk.phase || 0, cf = sk.contrast == null ? .7 : sk.contrast;
+    for (let y=0;y<S;y++){
+      const lat = y/S;
+      for (let x=0;x<S;x++){
+        const i = y*S+x;
+        const swirl = (nb[i]-.5)*.55 + (nw[i]-.5)*.34;
+        const v = .5 + .39*Math.sin(lat*Math.PI*2*bands + phase*Math.PI*2 + swirl*Math.PI*2*.55)
+                     + .11*Math.sin(lat*Math.PI*2*bands*.47 + 2.1 + swirl*3.1);
+        const t = .5 + (v-.5)*cf + (nd[i]-.5)*.20;
+        put(i, pal(sk.stops, t));
+      }
+    }
+    if (sk.spot){
+      const sp = sk.spot;
+      ctx.putImageData(img, 0, 0);
+      const g = ctx.createRadialGradient(sp.x*S, sp.y*S, 1, sp.x*S, sp.y*S, sp.rx*S);
+      g.addColorStop(0, sp.c);
+      g.addColorStop(.62, sp.c);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.save();
+      ctx.filter = 'blur(5px)';
+      ctx.globalAlpha = sp.a == null ? .85 : sp.a;
+      ctx.beginPath();
+      ctx.ellipse(sp.x*S, sp.y*S, sp.rx*S, sp.ry*S, 0, 0, Math.PI*2);
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.restore();
+      return c;
+    }
+  } else if (sk.type === 'earth'){
+    const ocean = [[0,C('#0d2d4b')],[.4,C('#14456b')],[.7,C('#1c5b88')],[1,C('#2c7aa8')]];
+    const land = [[0,C('#2f5f35')],[.35,C('#4a7d3f')],[.6,C('#8a9a55')],[.85,C('#c2a76e')],[1,C('#3f6b38')]];
+    for (let y=0;y<S;y++){
+      const latAbs = Math.abs(y/S - .5);
+      for (let x=0;x<S;x++){
+        const i = y*S+x;
+        const v = nd[i]*.55 + nb[i]*.45;
+        let col;
+        if (v > .545){
+          col = pal(land, clamp((v-.545)/.22,0,1));
+        } else {
+          col = pal(ocean, clamp(v*1.6,0,1));
+        }
+        const ice = smoothstep(.455,.5,latAbs);
+        col = mix(col, C('#e6f3f8'), ice*.95);
+        put(i, col);
+      }
+    }
+  } else {
+    // 岩石行星
+    for (let y=0;y<S;y++){
+      const latAbs = Math.abs(y/S - .5);
+      for (let x=0;x<S;x++){
+        const i = y*S+x;
+        const t = clamp(.12 + nd[i]*.72 + (nb[i]-.5)*.34 + (nw[i]-.5)*.10, 0, 1);
+        let col = pal(sk.stops, t);
+        if (sk.cap){
+          const cap = smoothstep(.425,.478,latAbs);
+          col = mix(col, C('#f0f5f7'), cap*.92);
+        }
+        put(i, col);
+      }
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
+
+function texURL(p, kind){
+  const key = p.id + ':' + (kind || 'base');
+  if (!texCache.has(key)) texCache.set(key, buildTexture(p, kind).toDataURL('image/png'));
+  return texCache.get(key);
+}
+
+/* 行星外观 HTML */
+function ringsSVG(p){
+  if (!p.skin.rings) return '';
+  let out = '';
+  if (p.skin.faint){
+    const g = [[74,1.1,.30],[70,0.7,.22],[64,1.6,.34]];
+    out = g.map(r => '<ellipse cx="50" cy="50" rx="'+r[0]+'" ry="'+(r[0]*0.30).toFixed(1)+
+      '" stroke="rgba(190,238,250,.9)" stroke-width="'+r[1]+'" opacity="'+r[2]+'"/>').join('');
+    return '<svg class="rings-svg" viewBox="0 0 100 100"><g fill="none" transform="rotate(76 50 50)">'+out+'</g></svg>';
+  }
+  const g = [[86,3.2,.34],[80,1.4,.26],[73,4.4,.40],[66,1.2,.22],[60,2.4,.18]];
+  out = g.map(r => '<ellipse cx="50" cy="50" rx="'+r[0]+'" ry="'+(r[0]*0.33).toFixed(1)+
+    '" stroke="rgba(242,229,198,.95)" stroke-width="'+r[1]+'" opacity="'+r[2]+'"/>').join('');
+  return '<svg class="rings-svg" viewBox="0 0 100 100"><g fill="none" transform="rotate(-17 50 50)">'+out+'</g></svg>';
+}
+
+function planetArt(p, cls){
+  const rings = cls === 'hero' ? ringsSVG(p) : '';
+  const tex2 = p.skin.clouds ? '<div class="tex2" style="background-image:url(' + texURL(p,'clouds') + ')"></div>' : '';
+  return '<div class="pglow"></div>' + rings +
+    '<div class="sphere">' +
+      '<div class="tex" style="background-image:url(' + texURL(p) + ')"></div>' + tex2 +
+      '<div class="shade"></div>' +
+    '</div>';
+}
+
+/* ---------------- 日期 ---------------- */
+function startOfToday(){ const d = new Date(); d.setHours(0,0,0,0); return d; }
+function earthNow(){ return new Date(); }
+function fmtMD(d){ return (d.getMonth()+1) + '/' + d.getDate(); }
+function dayLabel(d, i){
+  if (i === 0) return '今天';
+  if (i === 1) return '明天';
+  return WEEK[d.getDay()];
+}
+function longDate(){
+  const d = earthNow();
+  return '地球日 ' + d.getFullYear() + ' 年 ' + (d.getMonth()+1) + ' 月 ' + d.getDate() + ' 日 · ' + WEEK[d.getDay()];
+}
+
+/* ---------------- 预报生成（确定性伪随机，科普模拟） ---------------- */
+function forecastOf(p){
+  const span = Math.abs(p.hi - p.lo);
+  const amp = clamp(span * .10, 3, 10);
+  const rnd = mulberry32(hashStr(p.id));
+  const list = [];
+  const base = startOfToday();
+  for (let i=0;i<14;i++){
+    const d = new Date(base.getTime() + i*86400000);
+    const drift = (rnd()-0.5) * 2 * amp;
+    const lo = p.avg + drift - amp*(.35 + rnd()*.4);
+    const hi = p.avg + drift + amp*(.35 + rnd()*.4);
+    const w = p.wx[Math.floor(rnd()*p.wx.length)];
+    list.push({ d, lo: Math.round(lo), hi: Math.round(hi), w });
+  }
+  // 保证序列包含极端值附近的日子，画面更有层次
+  return list;
+}
+
+/* ---------------- 星野 ---------------- */
+function drawStars(){
+  const cv = $('#stars');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = window.innerWidth, h = window.innerHeight;
+  cv.width = w*dpr; cv.height = h*dpr;
+  cv.style.width = w+'px'; cv.style.height = h+'px';
+  const ctx = cv.getContext('2d');
+  ctx.scale(dpr,dpr);
+  ctx.clearRect(0,0,w,h);
+  const rnd = mulberry32(20261210);
+  const n = Math.round(w*h/2600);
+  for (let i=0;i<n;i++){
+    const x = rnd()*w, y = rnd()*h;
+    const r = rnd() < .88 ? rnd()*.85 + .18 : rnd()*1.5 + .7;
+    const a = .18 + rnd()*.65;
+    const tint = rnd();
+    ctx.fillStyle = tint > .82 ? 'rgba(190,220,255,'+a+')' : tint > .6 ? 'rgba(255,238,210,'+a+')' : 'rgba(255,255,255,'+a+')';
+    ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+  }
+  // 两团微弱星云
+  const g1 = ctx.createRadialGradient(w*.88,h*.1,0,w*.88,h*.1,w*.55);
+  g1.addColorStop(0,'rgba(90,150,220,.10)'); g1.addColorStop(1,'rgba(90,150,220,0)');
+  ctx.fillStyle = g1; ctx.fillRect(0,0,w,h);
+  const g2 = ctx.createRadialGradient(w*.05,h*.85,0,w*.05,h*.85,w*.5);
+  g2.addColorStop(0,'rgba(120,90,190,.07)'); g2.addColorStop(1,'rgba(120,90,190,0)');
+  ctx.fillStyle = g2; ctx.fillRect(0,0,w,h);
+}
+
+/* ---------------- 首页 ---------------- */
+function renderHome(){
+  const app = $('#app');
+  const rows = PLANETS.map(p =>
+    '<a class="row" href="#/p/' + p.id + '" style="--rowglow:' + p.glow + '">' +
+      '<div class="mini"><div class="tex" style="background-image:url(' + texURL(p) + ')"></div><div class="shade"></div></div>' +
+      '<div class="row-main">' +
+        '<div class="row-name">' + p.name + '<span>' + p.en + '</span></div>' +
+        '<div class="row-sub">' + p.layer + ' · ' + p.cond + '</div>' +
+      '</div>' +
+      '<div class="row-temp">' + p.avg + '<small>°C</small></div>' +
+    '</a>'
+  ).join('');
+
+  app.innerHTML =
+    '<div class="fade">' +
+      '<div class="home-head">' +
+        '<div class="eyebrow"><i></i>Solar System Weather</div>' +
+        '<h1>太阳系<b>天气</b></h1>' +
+        '<p class="home-sub">八大行星平均温度 · <em>' + longDate() + '</em><br>点开任意行星，查看它的「天气报告」</p>' +
+      '</div>' +
+      '<div class="section-label">八大行星 · 平均温度</div>' +
+      '<div class="list">' + rows + '</div>' +
+      '<p class="foot">温度来自 <a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/" target="_blank" rel="noopener">NASA Planetary Fact Sheet</a>，岩石行星取表面平均温度，气态与冰巨星取 1 bar 高度的平均温度。未来天气为基于公开资料的科普性模拟，并非真实观测。<br>日期均按地球日标注。</p>' +
+    '</div>';
+  document.title = '太阳系天气 · 八大行星';
+  window.scrollTo(0,0);
+}
+
+/* ---------------- 详情页 ---------------- */
+function renderDetail(id){
+  const p = byId(id) || PLANETS[0];
+  const app = $('#app');
+  const fc = forecastOf(p);
+  const lo = Math.min.apply(null, fc.map(x=>x.lo));
+  const hi = Math.max.apply(null, fc.map(x=>x.hi));
+  const pos = v => clamp((v-lo)/Math.max(1,(hi-lo))*100, 0, 100);
+
+  const fcRow = (x, i) =>
+    '<div class="fc-row">' +
+      '<span class="fc-day">' + dayLabel(x.d,i) + '<small>' + fmtMD(x.d) + '</small></span>' +
+      '<span class="fc-cond">' + x.w.c + '</span>' +
+      '<span class="fc-ico">' + ICON[x.w.i] + '</span>' +
+      '<span class="fc-lo">' + x.lo + '°</span>' +
+      '<span class="bar"><i style="left:' + pos(x.lo) + '%;right:' + (100-pos(x.hi)) + '%"></i></span>' +
+      '<span class="fc-hi">' + x.hi + '°</span>' +
+    '</div>';
+
+  const idx = PLANETS.indexOf(p);
+  const prev = PLANETS[(idx - 1 + PLANETS.length) % PLANETS.length];
+  const next = PLANETS[(idx + 1) % PLANETS.length];
+
+  app.innerHTML =
+  '<div class="detail fade" style="--glow:' + p.glow + '">' +
+    '<div class="topbar">' +
+      '<a class="icon-btn" href="#/" aria-label="返回">' + ICON.left + '</a>' +
+      '<div class="tb-title">Solar System</div>' +
+      '<a class="tb-right" href="#/" style="padding:8px 4px">全部行星</a>' +
+    '</div>' +
+
+    '<section class="hero">' +
+      '<div class="sun-flare"></div>' +
+      '<div class="planet-stage">' + planetArt(p, 'hero') + '</div>' +
+      '<div class="hero-scrim"></div>' +
+      '<div class="hero-info">' +
+        '<div class="planet-name">' + p.name + '<span class="layer">' + p.layer + '</span></div>' +
+        '<div class="big-temp">' + p.avg + '<sup>°C</sup></div>' +
+        '<div class="cond">' + p.cond + '</div>' +
+        '<div class="hilo">' + ICON.thermo + '最高 <em>' + p.hi + '°</em> 最低 <em>' + p.lo + '°</em></div>' +
+        '<div class="chips">' +
+          '<div class="chip">' + ICON.wind + '风速 ' + p.wind + '</div>' +
+          (p.wchip ? '<div class="chip warn">' + ICON.warn + '强风预警</div>' : '<div class="chip">' + ICON.sun + '辐射强烈</div>') +
+        '</div>' +
+      '</div>' +
+    '</section>' +
+
+    '<div class="card">' +
+      '<div class="alert-head">' +
+        '<div class="alert-title">' + p.alert.title + '<span class="sub">' + p.alert.tag + '</span></div>' +
+        '<div class="alert-ico">' + ICON[p.alert.icon] + '</div>' +
+      '</div>' +
+      '<p class="alert-text">' + p.alert.text + '</p>' +
+    '</div>' +
+
+    '<div class="card">' +
+      '<div class="card-title">未来 4 天<span>· 地球日</span></div>' +
+      '<div class="fc">' + fc.slice(0,4).map(fcRow).join('') + '</div>' +
+    '</div>' +
+
+    '<button class="ghost-btn" id="moreBtn" type="button">' + ICON.down + '查看近 14 日天气</button>' +
+    '<div class="card" id="moreBox" style="display:none">' +
+      '<div class="card-title">近 14 日<span>· 地球日</span></div>' +
+      '<div class="fc">' + fc.map(fcRow).join('') + '</div>' +
+    '</div>' +
+
+    '<div class="stats">' +
+      p.stat.map(s => '<div class="stat"><span>' + s[0] + '</span><b>' + s[1] + '<small>' + s[2] + '</small></b></div>').join('') +
+    '</div>' +
+
+    '<div class="pager">' +
+      '<a href="#/p/' + prev.id + '">' + ICON.left + '<span>上一颗 · <span class="nm">' + prev.name + '</span></span></a>' +
+      '<a class="next" href="#/p/' + next.id + '"><span>下一颗 · <span class="nm">' + next.name + '</span></span>' + ICON.right + '</a>' +
+    '</div>' +
+
+    '<p class="foot-detail">「未来天气」是按公开行星资料做的科普性模拟，用来呈现各行星大气的典型状态，并非真实观测预报。<br>平均温度来源：<a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/" target="_blank" rel="noopener">NASA Planetary Fact Sheet</a> · 日期按地球日。</p>' +
+  '</div>';
+
+  document.title = p.name + ' · 太阳系天气';
+  $('#moreBtn').addEventListener('click', function(){
+    const box = $('#moreBox');
+    const open = box.style.display !== 'none';
+    box.style.display = open ? 'none' : 'block';
+    this.innerHTML = (open ? ICON.down + '查看近 14 日天气' : ICON.down + '收起近 14 日天气');
+    if (!open) setTimeout(()=>box.scrollIntoView({behavior:'smooth', block:'start'}), 40);
+  });
+
+  // 左右滑动切换行星
+  let sx = 0, sy = 0;
+  app.ontouchstart = e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; };
+  app.ontouchend = e => {
+    const t = e.changedTouches[0];
+    const dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy)*1.6){
+      location.hash = '#/p/' + (dx < 0 ? next.id : prev.id);
+    }
+  };
+  window.scrollTo(0,0);
+}
+
+/* ---------------- 路由 ---------------- */
+function route(){
+  const h = location.hash || '#/';
+  const m = h.match(/^#\/p\/([a-z]+)$/);
+  if (m && byId(m[1])) renderDetail(m[1]);
+  else renderHome();
+}
+
+window.addEventListener('hashchange', route);
+window.addEventListener('resize', () => { drawStars(); });
+
+/* 跨天自动重算：日期按设备时钟，到新的一天自动刷新页面内容 */
+function dayKey(){
+  const d = new Date();
+  return d.getFullYear() + '-' + (d.getMonth()+1) + '-' + d.getDate();
+}
+let lastDayKey = dayKey();
+function checkDayRollover(){
+  const k = dayKey();
+  if (k === lastDayKey) return;
+  lastDayKey = k;
+  const y = window.scrollY;
+  route();                                   // 重算「今天/明天」与日期标签
+  requestAnimationFrame(() => window.scrollTo(0, y));
+}
+setInterval(checkDayRollover, 30000);        // 每 30 秒比对一次日期
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkDayRollover(); });
+window.addEventListener('focus', checkDayRollover);
+window.addEventListener('pageshow', checkDayRollover);
+
+// 预生成纹理，避免首屏卡顿
+function warmTextures(){
+  PLANETS.forEach(p => { texURL(p); if (p.skin.clouds) texURL(p, 'clouds'); });
+}
+
+drawStars();
+route();
+if ('requestIdleCallback' in window) requestIdleCallback(warmTextures); else setTimeout(warmTextures, 300);
+
+})();
+</script>
+</body>
+</html>
